@@ -1,0 +1,43 @@
+{
+  "name": "sip-488-sdp-doctor",
+  "version": "0.1.0",
+  "description": "Why does your WebRTC-to-SIP call fail with 488 Not Acceptable Here? Zero-dependency TypeScript CLI that parses a SIP INVITE + 488 (or SDP offer vs peer profile) and names the exact media profile, SRTP/DTLS, codec, rtcp-mux, or setup-role mismatch.",
+  "type": "module",
+  "bin": {
+    "sip-488-sdp-doctor": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "npm run build && node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "demo": "npm run build && for f in samples/*.sip; do node dist/cli.js $f --color; done"
+  },
+  "keywords": [
+    "sip",
+    "sdp",
+    "488",
+    "webrtc",
+    "srtp",
+    "dtls",
+    "sdes",
+    "opus",
+    "rtcp-mux",
+    "ice",
+    "voip",
+    "kamailio",
+    "rtpengine",
+    "asterisk",
+    "freeswitch",
+    "rfc3261",
+    "troubleshooting"
+  ],
+  "author": "Ahmed Elbashier",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^22.0.0"
+  }
+}

@@ -1,0 +1,33 @@
+
+> sip-488-sdp-doctor@0.1.0 test
+> npm run build && node --test "test/*.test.ts"
+
+
+> sip-488-sdp-doctor@0.1.0 build
+> tsc -p tsconfig.build.json
+
+✔ 01: WebRTC offer vs pstn-rtp fails on the transport profile (3.893968ms)
+✔ 01: DTLS keying, rtcp-mux-only, codec and ICE findings against a plain RTP trunk (0.804778ms)
+✔ 01: findings are ranked FAIL before WARN before INFO (0.39921ms)
+✔ Warning header 302 is parsed from the 488 and explained with RFC 3261 section 20.43 (0.338452ms)
+✔ Warning parser handles multiple comma-separated values and warn-codes 304/305/306/370 (0.268501ms)
+✔ 02: DTLS a=fingerprint vs SDES trunk is a keying mismatch, Warning 306 reported (0.400476ms)
+✔ 03: RTP/AVP matches but Opus-only vs G.711/G.729 trunk = zero common codecs (peer caps from 488 body) (0.609181ms)
+✔ static payload types resolve per RFC 3551 Table 4 (0 PCMU, 8 PCMA, 9 G722, 18 G729, 13 CN) (0.172884ms)
+✔ telephone-event and CN alone do not count as a common voice codec (0.479963ms)
+✔ 04: both sides a=setup:active is a DTLS role collision, and the offer is not actpass (36.678546ms)
+✔ DTLS offer without a=fingerprint fails; SAVPF offer with setup actpass and matching answer passes (0.345245ms)
+✔ 05: translated RTP/AVP offer toward pstn-rtp passes cleanly (0.450348ms)
+✔ zero-port m=audio and a=inactive are reported as warnings (0.162107ms)
+✔ built-in profiles: asterisk-pjsip-ulaw rejects PCMA-only, freeswitch-default accepts Opus (0.16709ms)
+✔ a 488 without any peer capability is not reported as PASS (0.336579ms)
+✔ CLI: --json emits the report, exit codes follow the verdict, bad profile is a usage error (136.781457ms)
+✔ CLI: human report names offer, peer, offending line and fix (36.790053ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 336.922262

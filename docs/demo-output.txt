@@ -1,0 +1,148 @@
+$ node dist/cli.js samples/01-webrtc-to-pstn-trunk-488.sip --peer pstn-rtp --verbose
+== samples/01-webrtc-to-pstn-trunk-488.sip  (sip-trace)
+Offer       m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+            UDP/TLS/RTP/SAVPF | DTLS-SRTP (a=fingerprint) | rtcp-mux yes (only) | setup actpass | ICE yes | sendrecv
+            codecs: OPUS/48000/2 (pt 111), RED/48000/2 (pt 63), TELEPHONE-EVENT/8000 (pt 126)
+Response    SIP/2.0 488 Not Acceptable Here
+            Warning: 302 trunk.example.invalid "Incompatible transport protocol" -> Incompatible transport protocol (RFC 3261 section 20.43)
+Peer        pstn-rtp [builtin]
+            RTP/AVP | keying none | codecs PCMU/8000, PCMA/8000 | rtcp-mux unsupported | ICE unsupported
+Findings
+  FAIL TRANSPORT_PROFILE_MISMATCH Media transport profile mismatch: offer uses UDP/TLS/RTP/SAVPF, peer accepts RTP/AVP.
+                                  > m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+                                  RFC: RFC 4566 section 5.14 / RFC 5764 (UDP/TLS/RTP/SAVP[F]) / RFC 3711 (RTP/SAVP) / RFC 3264 | fix: Kamailio +
+                                  rtpengine: rtpengine_offer("transport-protocol=RTP/AVP replace-origin replace-session-connection ICE=remove DTLS=off
+                                  rtcp-mux-demux")
+                                       Terminate WebRTC on a B2BUA / media gateway (Kamailio + rtpengine, FreeSWITCH, Asterisk) and rewrite the
+                                       profile.
+                                       Asterisk PJSIP trunk: media_encryption=no use_avpf=no rtcp_mux=no ice_support=no (webrtc=yes only on the
+                                       browser endpoint)
+                                       FreeSWITCH: bridge to the trunk from a plain SIP profile (inbound/outbound-codec-prefs)
+  FAIL KEYING_MISMATCH            Encryption/keying mismatch: offer uses DTLS-SRTP, peer expects unencrypted RTP.
+                                  > a=fingerprint:sha-256 7B:8C:2F:31:0A:9D:44:E1:5C:6B:77:20:3E:91:AF:08:D4:52:C7:19:6E:B0:3A:F5:88:41:2D:C3:9A:17:E6:50
+                                  RFC: RFC 8122 / RFC 5763 (DTLS fingerprint), RFC 4568 (SDES a=crypto) | fix: Kamailio + rtpengine:
+                                  rtpengine_offer("transport-protocol=RTP/AVP replace-origin replace-session-connection ICE=remove DTLS=off
+                                  rtcp-mux-demux")
+                                       Terminate DTLS-SRTP on the gateway and forward plain RTP to the trunk.
+                                       Asterisk PJSIP trunk endpoint: media_encryption=no
+  FAIL NO_COMMON_CODEC            Zero common audio codecs: offer has OPUS/48000, peer has PCMU/8000, PCMA/8000 (telephone-event, CN and RED ignored).
+                                  > m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+                                  > a=rtpmap:111 opus/48000/2
+                                  RFC: RFC 3264 section 6 / RFC 3551 Table 4 (0 PCMU, 8 PCMA, 9 G722, 18 G729) | fix: rtpengine:
+                                  rtpengine_offer("transport-protocol=RTP/AVP codec-transcode-PCMU codec-transcode-PCMA ...")
+                                       Offer G.711 alongside Opus from the browser leg, or transcode on the media gateway.
+                                       FreeSWITCH: enable mod_opus and keep OPUS in the codec prefs, or transcode to PCMU/PCMA.
+                                       Asterisk: add the codec to allow= on the endpoint, e.g. allow=opus, or transcode.
+  FAIL RTCP_MUX_ONLY_REJECTED     Offer requires multiplexed RTP/RTCP (a=rtcp-mux-only), peer needs separate RTCP (typically RTP port + 1) and does
+                                  not accept rtcp-mux.
+                                  > a=rtcp-mux-only
+                                  RFC: RFC 8858 section 4.3 / RFC 5761 | fix: rtpengine toward the trunk: rtcp-mux-demux (do not offer rtcp-mux to the
+                                  other side, accept it back from the offerer)
+                                       Anchor media on the gateway so each leg gets its own RTCP behaviour.
+  WARN ICE_UNSUPPORTED_BY_PEER    Offer carries ICE (a=ice-ufrag / a=candidate); the peer does not support ICE. Strip or anchor ICE on the gateway.
+                                  > a=ice-ufrag:kx9T
+                                  RFC: RFC 8445 / RFC 8839 | fix: rtpengine: ICE=remove toward the trunk (strips ICE attributes and anchors media).
+  INFO WARNING_302                488 carries Warning: 302 trunk.example.invalid "Incompatible transport protocol" (Incompatible transport protocol).
+Verdict: FAIL  (4 fail, 1 warn)
+(exit 1)
+
+$ node dist/cli.js samples/02-dtls-vs-sdes-trunk-488.sip --peer sdes-srtp --verbose
+== samples/02-dtls-vs-sdes-trunk-488.sip  (sip-trace)
+Offer       m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+            UDP/TLS/RTP/SAVPF | DTLS-SRTP (a=fingerprint) | rtcp-mux yes | setup actpass | ICE yes | sendrecv
+            codecs: OPUS/48000/2 (pt 111), RED/48000/2 (pt 63), TELEPHONE-EVENT/8000 (pt 126)
+Response    SIP/2.0 488 Not Acceptable Here
+            Warning: 306 secure-trunk.example.invalid "Attribute not understood: a=fingerprint" -> Attribute not understood (RFC 3261 section 20.43)
+Peer        sdes-srtp [builtin]
+            RTP/SAVP | keying sdes | codecs PCMU/8000, PCMA/8000 | rtcp-mux unknown | ICE unsupported
+Findings
+  FAIL TRANSPORT_PROFILE_MISMATCH Media transport profile mismatch: offer uses UDP/TLS/RTP/SAVPF, peer accepts RTP/SAVP.
+                                  > m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+                                  RFC: RFC 4566 section 5.14 / RFC 5764 (UDP/TLS/RTP/SAVP[F]) / RFC 3711 (RTP/SAVP) / RFC 3264 | fix: Kamailio +
+                                  rtpengine: rtpengine_offer("transport-protocol=RTP/SAVP replace-origin replace-session-connection ICE=remove
+                                  DTLS=off") (SDES is offered by default when encryption is desired)
+                                       Terminate WebRTC on a B2BUA / media gateway (Kamailio + rtpengine, FreeSWITCH, Asterisk) and rewrite the
+                                       profile.
+                                       Asterisk PJSIP trunk: media_encryption=no use_avpf=no rtcp_mux=no ice_support=no (webrtc=yes only on the
+                                       browser endpoint)
+                                       FreeSWITCH: bridge to the trunk from a plain SIP profile (inbound/outbound-codec-prefs)
+  FAIL KEYING_MISMATCH            Encryption/keying mismatch: offer keys SRTP with DTLS (a=fingerprint), peer expects SDES (a=crypto). The two keying
+                                  methods are not interchangeable.
+                                  > a=fingerprint:sha-256 7B:8C:2F:31:0A:9D:44:E1:5C:6B:77:20:3E:91:AF:08:D4:52:C7:19:6E:B0:3A:F5:88:41:2D:C3:9A:17:E6:50
+                                  RFC: RFC 8122 / RFC 5763 (DTLS fingerprint), RFC 4568 (SDES a=crypto) | fix: rtpengine:
+                                  rtpengine_offer("transport-protocol=RTP/SAVP ICE=remove DTLS=off") (SDES is offered by default when encryption is
+                                  desired)
+                                       Let the gateway terminate DTLS and originate SDES toward the trunk.
+                                       Asterisk PJSIP trunk endpoint: media_encryption=sdes
+  FAIL NO_COMMON_CODEC            Zero common audio codecs: offer has OPUS/48000, peer has PCMU/8000, PCMA/8000 (telephone-event, CN and RED ignored).
+                                  > m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+                                  > a=rtpmap:111 opus/48000/2
+                                  RFC: RFC 3264 section 6 / RFC 3551 Table 4 (0 PCMU, 8 PCMA, 9 G722, 18 G729) | fix: rtpengine:
+                                  rtpengine_offer("transport-protocol=RTP/AVP codec-transcode-PCMU codec-transcode-PCMA ...")
+                                       Offer G.711 alongside Opus from the browser leg, or transcode on the media gateway.
+                                       FreeSWITCH: enable mod_opus and keep OPUS in the codec prefs, or transcode to PCMU/PCMA.
+                                       Asterisk: add the codec to allow= on the endpoint, e.g. allow=opus, or transcode.
+  WARN ICE_UNSUPPORTED_BY_PEER    Offer carries ICE (a=ice-ufrag / a=candidate); the peer does not support ICE. Strip or anchor ICE on the gateway.
+                                  > a=ice-ufrag:kx9T
+                                  RFC: RFC 8445 / RFC 8839 | fix: rtpengine: ICE=remove toward the trunk (strips ICE attributes and anchors media).
+  INFO WARNING_306                488 carries Warning: 306 secure-trunk.example.invalid "Attribute not understood: a=fingerprint" (Attribute not
+                                  understood).
+Verdict: FAIL  (3 fail, 1 warn)
+(exit 1)
+
+$ node dist/cli.js samples/03-codec-mismatch-opus-vs-g711.sip --verbose
+== samples/03-codec-mismatch-opus-vs-g711.sip  (sip-trace)
+Offer       m=audio 16420 RTP/AVP 111 126
+            RTP/AVP | none (plain RTP) | rtcp-mux no | setup - | ICE no | sendrecv
+            codecs: OPUS/48000/2 (pt 111), TELEPHONE-EVENT/8000 (pt 126)
+Response    SIP/2.0 488 Not Acceptable Here
+            Warning: 305 trunk.example.invalid "Incompatible media format" -> Incompatible media format (RFC 3261 section 20.43)
+Peer        488 body (media capabilities) [sdp] m=audio 9000 RTP/AVP 0 8 18 101
+            RTP/AVP | keying none | codecs PCMU/8000, PCMA/8000, G729/8000 | rtcp-mux unknown | ICE unknown
+Findings
+  FAIL NO_COMMON_CODEC            Zero common audio codecs: offer has OPUS/48000, peer has PCMU/8000, PCMA/8000, G729/8000 (telephone-event, CN and
+                                  RED ignored).
+                                  > m=audio 16420 RTP/AVP 111 126
+                                  > a=rtpmap:111 opus/48000/2
+                                  > m=audio 9000 RTP/AVP 0 8 18 101
+                                  RFC: RFC 3264 section 6 / RFC 3551 Table 4 (0 PCMU, 8 PCMA, 9 G722, 18 G729) | fix: rtpengine:
+                                  rtpengine_offer("transport-protocol=RTP/AVP codec-transcode-PCMU codec-transcode-PCMA ...")
+                                       Offer G.711 alongside Opus from the browser leg, or transcode on the media gateway.
+                                       FreeSWITCH: enable mod_opus and keep OPUS in the codec prefs, or transcode to PCMU/PCMA.
+                                       Asterisk: add the codec to allow= on the endpoint, e.g. allow=opus, or transcode.
+  INFO WARNING_305                488 carries Warning: 305 trunk.example.invalid "Incompatible media format" (Incompatible media format).
+Verdict: FAIL  (1 fail, 0 warn)
+(exit 1)
+
+$ node dist/cli.js samples/04-dtls-setup-collision.sip samples/04-peer-answer-active.sdp --verbose
+== samples/04-dtls-setup-collision.sip vs samples/04-peer-answer-active.sdp  (sip-trace)
+Offer       m=audio 54312 UDP/TLS/RTP/SAVPF 111 63 126
+            UDP/TLS/RTP/SAVPF | DTLS-SRTP (a=fingerprint) | rtcp-mux yes | setup active | ICE yes | sendrecv
+            codecs: OPUS/48000/2 (pt 111), RED/48000/2 (pt 63), TELEPHONE-EVENT/8000 (pt 126)
+Peer        peer SDP (second file) [sdp] m=audio 40000 UDP/TLS/RTP/SAVPF 111 126
+            UDP/TLS/RTP/SAVPF | keying dtls | codecs OPUS/48000 | rtcp-mux supported | ICE supported | setup active
+Findings
+  FAIL DTLS_SETUP_COLLISION       DTLS role collision: both sides use a=setup:active, so both sides act as the DTLS client and neither takes the
+                                  server role.
+                                  > a=setup:active
+                                  RFC: RFC 5763 section 5 / RFC 4145 | fix: The offerer must send a=setup:actpass and the answerer must pick the
+                                  opposite role (active or passive).
+                                       Asterisk: dtls_setup=actpass on the WebRTC endpoint lets Asterisk choose.
+  WARN OFFER_SETUP_NOT_ACTPASS    Initial DTLS-SRTP offer uses a=setup:active; the offerer must use a=setup:actpass.
+                                  > a=setup:active
+                                  RFC: RFC 5763 section 5 | fix: The offerer MUST use a=setup:actpass; only the answerer picks active or passive.
+Verdict: FAIL  (1 fail, 1 warn)
+(exit 1)
+
+$ node dist/cli.js samples/05-healthy-translated-offer.sip --peer pstn-rtp --verbose
+== samples/05-healthy-translated-offer.sip  (sip-trace)
+Offer       m=audio 30000 RTP/AVP 0 8 101
+            RTP/AVP | none (plain RTP) | rtcp-mux no | setup - | ICE no | sendrecv
+            codecs: PCMU/8000 (pt 0), PCMA/8000 (pt 8), TELEPHONE-EVENT/8000 (pt 101)
+Peer        pstn-rtp [builtin]
+            RTP/AVP | keying none | codecs PCMU/8000, PCMA/8000 | rtcp-mux unsupported | ICE unsupported
+Findings
+  OK   COMPATIBLE                 Offer is compatible with pstn-rtp: transport, keying and at least one voice codec match.
+Verdict: PASS  (0 fail, 0 warn)
+(exit 0)
+

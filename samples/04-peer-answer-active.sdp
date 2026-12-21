@@ -1,0 +1,14 @@
+v=0
+o=peer 5555 5556 IN IP4 203.0.113.77
+s=-
+c=IN IP4 203.0.113.77
+t=0 0
+m=audio 40000 UDP/TLS/RTP/SAVPF 111 126
+a=ice-ufrag:p8Qz
+a=ice-pwd:Lm0oPqRsTuVwXyZ1234567
+a=fingerprint:sha-256 11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:12:34:56:78:9A:BC:DE:F0:0F:ED:CB:A9:87:65:43:21
+a=setup:active
+a=rtcp-mux
+a=rtpmap:111 opus/48000/2
+a=rtpmap:126 telephone-event/8000
+a=sendrecv
