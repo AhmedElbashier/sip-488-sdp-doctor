@@ -52,6 +52,8 @@ export const NON_VOICE = new Set(['TELEPHONE-EVENT', 'CN', 'RED']);
 
 // Session-level attributes that apply to a media description unless overridden (RFC 4566 section 6).
 const INHERITABLE = new Set(['fingerprint', 'setup', 'ice-ufrag', 'ice-pwd', 'sendrecv', 'sendonly', 'recvonly', 'inactive', 'rtcp-mux']);
+// The four direction attributes are one setting: a media-level direction overrides any session-level one.
+const DIRECTION_ATTRS = new Set(['sendrecv', 'sendonly', 'recvonly', 'inactive']);
 
 export function splitLines(text: string): string[] {
   return text.replace(/\r\n?/g, '\n').split('\n');
@@ -86,7 +88,11 @@ export function parseSdp(text: string): Sdp {
   }
   for (const m of media) {
     for (const a of sessionAttrs) {
-      if (INHERITABLE.has(a.name) && !m.attrs.some((x) => x.name === a.name)) m.attrs.push(a);
+      if (!INHERITABLE.has(a.name)) continue;
+      const overridden = DIRECTION_ATTRS.has(a.name)
+        ? m.attrs.some((x) => DIRECTION_ATTRS.has(x.name))
+        : m.attrs.some((x) => x.name === a.name);
+      if (!overridden) m.attrs.push(a);
     }
   }
   return { lines, sessionAttrs, media };
