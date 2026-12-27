@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { analyze, type Report } from '../src/analyze.ts';
-import { codecs, audioMedia, parseSdp } from '../src/sdp.ts';
+import { codecs, audioMedia, parseSdp, summarize } from '../src/sdp.ts';
 import { parseWarnings, parseSipMessages } from '../src/sip.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -127,6 +127,39 @@ test('zero-port m=audio and a=inactive are reported as warnings', () => {
   assert.ok(codes(r).includes('ZERO_PORT'));
   assert.ok(codes(r).includes('DIRECTION'));
   assert.equal(r.verdict, 'WARN');
+});
+
+const audioDir = (sdp: string) => summarize(audioMedia(parseSdp(sdp))!).direction;
+
+test('media-level a=inactive overrides session-level a=sendrecv', () => {
+  assert.equal(audioDir('v=0\na=sendrecv\nm=audio 5000 RTP/AVP 0\na=inactive\n'), 'inactive');
+});
+
+test('media-level a=sendonly overrides session-level a=sendrecv', () => {
+  assert.equal(audioDir('v=0\na=sendrecv\nm=audio 5000 RTP/AVP 0\na=sendonly\n'), 'sendonly');
+});
+
+test('media-level a=recvonly overrides session-level a=sendonly', () => {
+  assert.equal(audioDir('v=0\na=sendonly\nm=audio 5000 RTP/AVP 0\na=recvonly\n'), 'recvonly');
+});
+
+test('media-level a=sendrecv overrides session-level a=inactive', () => {
+  assert.equal(audioDir('v=0\na=inactive\nm=audio 5000 RTP/AVP 0\na=sendrecv\n'), 'sendrecv');
+});
+
+test('session-level a=recvonly is inherited when the media has no direction', () => {
+  assert.equal(audioDir('v=0\na=recvonly\nm=audio 5000 RTP/AVP 0\n'), 'recvonly');
+});
+
+test('missing session and media direction defaults to sendrecv', () => {
+  assert.equal(audioDir('v=0\nm=audio 5000 RTP/AVP 0\n'), 'sendrecv');
+});
+
+test('two media sections: only the one with its own direction overrides the session', () => {
+  const sdp = parseSdp('v=0\na=sendonly\nm=audio 5000 RTP/AVP 0\na=recvonly\nm=audio 5002 RTP/AVP 0\n');
+  assert.equal(sdp.media.length, 2);
+  assert.equal(summarize(sdp.media[0]!).direction, 'recvonly');
+  assert.equal(summarize(sdp.media[1]!).direction, 'sendonly');
 });
 
 test('built-in profiles: asterisk-pjsip-ulaw rejects PCMA-only, freeswitch-default accepts Opus', () => {
